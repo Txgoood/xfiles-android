@@ -1,11 +1,9 @@
 name: XFiles TV Box - Build APK
-run-name: XFiles TV Box v1.0.0 - Build #${{ github.run_number }}
+run-name: XFiles TV Box v1.0.1 - Build #${{ github.run_number }}
 
 on:
   push:
     branches: [ feature/android-tv ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
 
 env:
@@ -40,6 +38,14 @@ jobs:
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TV-Box-test-report-${{ github.run_number }}
+          path: app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+
       - name: Build Debug APK with Gradle
         run: |
           if [ -f "./gradlew" ]; then
@@ -49,11 +55,11 @@ jobs:
           fi
 
       - name: Name TV APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "XFiles-TV-Box-v1.0.0-Build-${XFILES_TV_BUILD}.apk"
+        run: cp app/build/outputs/apk/debug/app-debug.apk "XFiles-TV-Box-v1.0.1-Build-${XFILES_TV_BUILD}.apk"
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: XFiles-TV-Box-v1.0.0-Build-${{ github.run_number }}
-          path: XFiles-TV-Box-v1.0.0-Build-*.apk
+          name: XFiles-TV-Box-v1.0.1-Build-${{ github.run_number }}
+          path: XFiles-TV-Box-v1.0.1-Build-*.apk
           if-no-files-found: error
