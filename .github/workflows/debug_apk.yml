@@ -1,5 +1,5 @@
 name: XFiles Phone + TV Box - Build APK
-run-name: XFiles Phone + TV Box v1.1.0 - Build #${{ github.run_number }}
+run-name: XFiles Phone + TV Box v1.1.1 - Build #${{ github.run_number }}
 
 on:
   push:
@@ -75,24 +75,33 @@ jobs:
             gradle assembleDebug --stacktrace
           fi
 
-      - name: Verify APK signing certificate
+      - name: Sign and verify final APK with permanent certificate
         env:
           TV_CERT_SHA256: d4533075af84018a55f30cec10cfd8fddfb9c468f234d5e743be208107c7d29e
         shell: bash
         run: |
           set -euo pipefail
           sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
-          signer=$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -1)
-          actual=$("$signer" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          signer=$(find "$sdk/build-tools" -name apksigner -print | sort -V | tail -1)
+          test -x "$signer"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          signed=app/build/outputs/apk/debug/app-permanent-signed.apk
+          "$signer" sign --ks debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$signed" "$apk"
+          "$signer" verify --verbose --print-certs "$signed" | tee apk-signature.txt
+          actual=$(awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2}' apk-signature.txt | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
           expected=$(printf '%s' "$TV_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
-          test "$actual" = "$expected"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Final APK certificate mismatch: actual=$actual expected=$expected"
+            exit 1
+          fi
+          mv "$signed" "$apk"
 
       - name: Name TV APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "XFiles-Phone-TV-v1.1.0-Build-${XFILES_TV_BUILD}.apk"
+        run: cp app/build/outputs/apk/debug/app-debug.apk "XFiles-Phone-TV-v1.1.1-Build-${XFILES_TV_BUILD}.apk"
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: XFiles-Phone-TV-v1.1.0-Build-${{ github.run_number }}
-          path: XFiles-Phone-TV-v1.1.0-Build-*.apk
+          name: XFiles-Phone-TV-v1.1.1-Build-${{ github.run_number }}
+          path: XFiles-Phone-TV-v1.1.1-Build-*.apk
           if-no-files-found: error
