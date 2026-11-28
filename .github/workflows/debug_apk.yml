@@ -1,5 +1,5 @@
 name: XFiles TV Box - Build APK
-run-name: XFiles TV Box v1.0.2 - Build #${{ github.run_number }}
+run-name: XFiles TV Box v1.0.3 - Build #${{ github.run_number }}
 
 on:
   push:
@@ -32,8 +32,25 @@ jobs:
             chmod +x ./gradlew
           fi
 
-      - name: Create debug signing key
-        run: keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
+      - name: Restore permanent TV signing key
+        env:
+          TV_KEYSTORE: ${{ secrets.XFILES_TV_KEYSTORE_BASE64 }}
+          TV_CERT_SHA256: ${{ secrets.XFILES_TV_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$TV_KEYSTORE" ] || [ -z "$TV_CERT_SHA256" ]; then
+            echo "::error::Permanent TV signing secrets are missing. Refusing to generate a replacement key."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$TV_KEYSTORE" | base64 --decode > debug.keystore
+          actual=$(keytool -exportcert -keystore debug.keystore -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          expected=$(printf '%s' "$TV_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::TV signing certificate fingerprint mismatch"
+            exit 1
+          fi
 
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
@@ -54,12 +71,24 @@ jobs:
             gradle assembleDebug --stacktrace
           fi
 
+      - name: Verify APK signing certificate
+        env:
+          TV_CERT_SHA256: ${{ secrets.XFILES_TV_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
+          signer=$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -1)
+          actual=$("$signer" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          expected=$(printf '%s' "$TV_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          test "$actual" = "$expected"
+
       - name: Name TV APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "XFiles-TV-Box-v1.0.2-Build-${XFILES_TV_BUILD}.apk"
+        run: cp app/build/outputs/apk/debug/app-debug.apk "XFiles-TV-Box-v1.0.3-Build-${XFILES_TV_BUILD}.apk"
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: XFiles-TV-Box-v1.0.2-Build-${{ github.run_number }}
-          path: XFiles-TV-Box-v1.0.2-Build-*.apk
+          name: XFiles-TV-Box-v1.0.3-Build-${{ github.run_number }}
+          path: XFiles-TV-Box-v1.0.3-Build-*.apk
           if-no-files-found: error
