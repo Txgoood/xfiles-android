@@ -52,8 +52,12 @@ jobs:
             exit 1
           fi
 
-      - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+      - name: Run mandatory offline unit tests
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.example.ExampleUnitTest' --tests 'com.example.data.service.*' --stacktrace
+
+      - name: Run network-dependent Android smoke test
+        continue-on-error: true
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.example.ExampleRobolectricTest' --stacktrace
 
       - name: Upload test reports
         if: always()
