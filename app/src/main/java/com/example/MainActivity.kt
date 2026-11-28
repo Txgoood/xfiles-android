@@ -14,6 +14,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.example.ui.tvFocus
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -47,7 +54,7 @@ import com.example.viewmodel.XFilesViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Keep system insets available on TV.
         setContent {
             XFilesTheme {
                 val viewModel: XFilesViewModel = viewModel()
@@ -100,30 +107,25 @@ class MainActivity : ComponentActivity() {
                     currentRoute = "home"
                 }
 
-                Scaffold(
-                    bottomBar = {
-                        NavigationBar(
+                Row(Modifier.fillMaxSize()) {
+                    run {
+                        NavigationRail(
                             containerColor = SurfaceContainer
                         ) {
                             items.forEach { screen ->
                                 val selected = currentRoute == screen.route
-                                NavigationBarItem(
+                                NavigationRailItem(
                                     icon = { Icon(screen.icon, contentDescription = screen.title) },
                                     label = { Text(screen.title) },
                                     selected = selected,
                                     onClick = { currentRoute = screen.route },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Primary,
-                                        selectedTextColor = Primary,
-                                        unselectedIconColor = OnSurfaceVariant,
-                                        unselectedTextColor = OnSurfaceVariant,
-                                        indicatorColor = SurfaceContainer
-                                    )
+                                    modifier = Modifier.tvFocus(),
+                                    colors = androidx.compose.material3.NavigationRailItemDefaults.colors()
                                 )
                             }
                         }
                     }
-                ) { innerPadding ->
+                    Scaffold(Modifier.weight(1f)) { innerPadding ->
                     when (currentRoute) {
                         "home" -> HomeScreen(
                             modifier = Modifier.padding(innerPadding),
@@ -171,6 +173,7 @@ class MainActivity : ComponentActivity() {
                                 currentRoute = "analysis"
                             }
                         )
+                    }
                     }
                 }
             }

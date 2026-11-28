@@ -183,13 +183,13 @@ fun SettingsScreen(
                             }
                             Column {
                                 Text(
-                                    text = "XFiles Dosya Yöneticisi",
+                                    text = "XFiles TV Box",
                                     fontWeight = FontWeight.Bold,
                                     color = OnSurface,
                                     fontSize = 15.sp
                                 )
                                 Text(
-                                    text = "Sürüm 1.0 (Stitch Tasarım Sistemi)",
+                                    text = "Sürüm ${com.example.BuildConfig.VERSION_NAME} • Build #${com.example.BuildConfig.VERSION_CODE}",
                                     color = Outline,
                                     fontSize = 13.sp
                                 )
@@ -231,7 +231,7 @@ private fun SettingsToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
+            .tvFocus().clickable { onCheckedChange(!checked) }
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -279,7 +279,7 @@ private fun SettingsActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .tvFocus().clickable(onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)

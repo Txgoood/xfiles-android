@@ -4,6 +4,7 @@ import com.example.domain.model.FileType
 import com.example.domain.model.FileNode
 import com.example.domain.repository.ConflictStrategy
 import com.example.domain.repository.IFileService
+import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.util.Date
 
@@ -22,7 +23,7 @@ class LocalFileService : IFileService {
                 name = file.name,
                 path = file.absolutePath,
                 type = getFileType(file),
-                size = if (isDir) 0L else file.length(),
+                size = if (isDir) folderBytes(file) else file.length(),
                 lastModified = Date(file.lastModified()),
                 isDirectory = isDir,
                 canWrite = file.canWrite(),
@@ -31,6 +32,22 @@ class LocalFileService : IFileService {
                 isHidden = file.name.startsWith(".")
             )
         }.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
+    }
+
+    private suspend fun folderBytes(root: File): Long {
+        var bytes = 0L
+        val pending = java.util.ArrayDeque<File>()
+        pending.add(root)
+        while (pending.isNotEmpty()) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val item = pending.removeLast()
+            if (android.os.Build.VERSION.SDK_INT >= 26 && java.nio.file.Files.isSymbolicLink(item.toPath())) continue
+            if (item.isDirectory) {
+                val children = item.listFiles() ?: return -1L
+                children.forEach { pending.add(it) }
+            } else bytes += item.length()
+        }
+        return bytes
     }
 
     override suspend fun deleteFile(fileNode: FileNode): Boolean {

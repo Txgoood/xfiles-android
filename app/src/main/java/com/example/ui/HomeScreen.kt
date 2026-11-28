@@ -142,7 +142,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .clickable { onNavigateToFiles(viewModel.rootStoragePath) }
+                        .tvFocus().clickable { onNavigateToFiles(viewModel.rootStoragePath) }
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -190,7 +190,7 @@ fun HomeScreen(
                         Surface(
                             shape = RoundedCornerShape(9999.dp),
                             color = SurfaceContainerHigh,
-                            modifier = Modifier.clickable { onNavigateToAnalysis() }
+                            modifier = Modifier.tvFocus().clickable { onNavigateToAnalysis() }
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -310,7 +310,7 @@ fun HomeScreen(
                             color = Primary,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
-                                .clickable { onNavigateToFiles(viewModel.rootStoragePath) }
+                                .tvFocus().clickable { onNavigateToFiles(viewModel.rootStoragePath) }
                                 .padding(4.dp)
                         )
                     }
@@ -419,7 +419,7 @@ fun StorageCard(
         color = SurfaceContainer,
         modifier = Modifier
             .width(270.dp)
-            .clickable { onClick() }
+            .tvFocus().clickable { onClick() }
     ) {
         Column(
             modifier = Modifier
@@ -595,7 +595,7 @@ fun CategoryGridTile(
         color = SurfaceContainer,
         modifier = modifier
             .height(96.dp)
-            .clickable { onClick() }
+            .tvFocus().clickable { onClick() }
     ) {
         Column(
             modifier = Modifier
@@ -683,7 +683,7 @@ fun PinnedFolderCard(
         color = SurfaceContainer,
         modifier = modifier
             .height(56.dp)
-            .clickable { onClick() }
+            .tvFocus().clickable { onClick() }
     ) {
         Row(
             modifier = Modifier
@@ -746,7 +746,7 @@ fun RecentFileRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .clickable { onOpen() }
+            .tvFocus().clickable { onOpen() }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween

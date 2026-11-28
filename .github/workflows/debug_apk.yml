@@ -1,11 +1,15 @@
-name: Build Debug APK
+name: XFiles TV Box - Build APK
+run-name: XFiles TV Box v1.0.0 - Build #${{ github.run_number }}
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ feature/android-tv ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+
+env:
+  XFILES_TV_BUILD: ${{ github.run_number }}
 
 jobs:
   build:
@@ -44,9 +48,12 @@ jobs:
             gradle assembleDebug --stacktrace
           fi
 
+      - name: Name TV APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk "XFiles-TV-Box-v1.0.0-Build-${XFILES_TV_BUILD}.apk"
+
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: XFiles-TV-Box-v1.0.0-Build-${{ github.run_number }}
+          path: XFiles-TV-Box-v1.0.0-Build-*.apk
           if-no-files-found: error

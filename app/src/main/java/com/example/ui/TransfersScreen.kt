@@ -320,7 +320,7 @@ fun FilterTabButton(
         color = if (isSelected) Primary else SurfaceContainer,
         modifier = modifier
             .height(44.dp)
-            .clickable { onClick() }
+            .tvFocus().clickable { onClick() }
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),

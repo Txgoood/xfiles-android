@@ -221,7 +221,7 @@ class XFilesViewModel : ViewModel() {
             var sdCardFound = false
             if (storageDir.exists() && storageDir.isDirectory) {
                 storageDir.listFiles()?.forEach { file ->
-                    if (file.isDirectory && file.canRead() && file.name != "emulated" && file.name != "self") {
+                    if (file.isDirectory && file.canRead() && file.name != "emulated" && file.name != "self" && file.name.matches(Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")) && Environment.getExternalStorageState(file) in listOf(Environment.MEDIA_MOUNTED, Environment.MEDIA_MOUNTED_READ_ONLY)) {
                         try {
                             val sdStat = StatFs(file.path)
                             val sdBlock = sdStat.blockSizeLong
@@ -230,7 +230,7 @@ class XFilesViewModel : ViewModel() {
                             val sdUsed = (sdTotal - sdFree).coerceAtLeast(0L)
                             val sdPercent = if (sdTotal > 0) ((sdUsed * 100) / sdTotal).toInt() else 0
                             _sdCardStorage.value = StorageDriveInfo(
-                                name = "SD Kart",
+                                name = "USB / Harici Depolama",
                                 path = file.absolutePath,
                                 totalBytes = sdTotal,
                                 freeBytes = sdFree,
@@ -243,17 +243,7 @@ class XFilesViewModel : ViewModel() {
                     }
                 }
             }
-            if (!sdCardFound) {
-                _sdCardStorage.value = StorageDriveInfo(
-                    name = "SD Kart",
-                    path = "/storage/ext_sd",
-                    totalBytes = 64L * 1024 * 1024 * 1024,
-                    freeBytes = 46L * 1024 * 1024 * 1024,
-                    usedBytes = 18L * 1024 * 1024 * 1024,
-                    usedPercent = 28,
-                    isMounted = false
-                )
-            }
+            if (!sdCardFound) _sdCardStorage.value = null
         } catch (_: Exception) {}
     }
 
@@ -404,6 +394,8 @@ class XFilesViewModel : ViewModel() {
     }
 
     fun navigateUp(): Boolean {
+        if (_currentPath.value == rootStoragePath) return false
+        if (_currentPath.value == _sdCardStorage.value?.path) { navigateToPath(rootStoragePath); return true }
         val current = File(_currentPath.value)
         val parent = current.parentFile
         if (parent != null && parent.canRead() && _currentPath.value != "/") {

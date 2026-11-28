@@ -33,7 +33,7 @@ data class FileNode(
 ) {
     val formattedSize: String
         get() {
-            if (isDirectory) return if (childCount >= 0) "$childCount öğe" else "Klasör"
+            if (size < 0) return "Boyut bilinmiyor"
             val kb = size / 1024.0
             val mb = kb / 1024.0
             val gb = mb / 1024.0

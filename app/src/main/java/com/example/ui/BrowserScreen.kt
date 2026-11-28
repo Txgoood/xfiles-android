@@ -465,7 +465,7 @@ fun BrowserScreen(
                         color = SurfaceContainer,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { showDriveDropdown = !showDriveDropdown }
+                            .tvFocus().clickable { showDriveDropdown = !showDriveDropdown }
                     ) {
                         Row(
                             modifier = Modifier
@@ -529,7 +529,7 @@ fun BrowserScreen(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(PrimaryContainer.copy(alpha = 0.2f))
-                                        .clickable {
+                                        .tvFocus().clickable {
                                             viewModel.navigateToPath(viewModel.rootStoragePath)
                                             showDriveDropdown = false
                                         }
@@ -549,7 +549,7 @@ fun BrowserScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable {
+                                            .tvFocus().clickable {
                                                 if (sd.isMounted) viewModel.navigateToPath(sd.path)
                                                 showDriveDropdown = false
                                             }
@@ -560,7 +560,7 @@ fun BrowserScreen(
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Icon(Icons.Default.SdCard, contentDescription = null, tint = Secondary, modifier = Modifier.size(18.dp))
                                             Column {
-                                                Text("SD Kart", fontSize = 13.sp, color = OnSurface)
+                                                Text("USB / Harici Depolama", fontSize = 13.sp, color = OnSurface)
                                                 Text(if (sd.isMounted) "${sd.formattedUsed} / ${sd.formattedTotal}" else "Cihaza takılı değil", fontSize = 10.sp, color = Outline)
                                             }
                                         }
@@ -670,7 +670,7 @@ fun BrowserScreen(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = SurfaceContainer,
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.tvFocus().clickable {
                             val next = when (sortMode) {
                                 SortMode.NAME_ASC -> SortMode.DATE_DESC
                                 SortMode.DATE_DESC -> SortMode.SIZE_DESC
@@ -694,7 +694,7 @@ fun BrowserScreen(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = SurfaceContainer,
-                        modifier = Modifier.size(32.dp).clickable { viewModel.toggleGridView() }
+                        modifier = Modifier.size(32.dp).tvFocus().clickable { viewModel.toggleGridView() }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -710,7 +710,7 @@ fun BrowserScreen(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = SurfaceContainer,
-                        modifier = Modifier.size(32.dp).clickable { showCreateFolderDialog = true }
+                        modifier = Modifier.size(32.dp).tvFocus().clickable { showCreateFolderDialog = true }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.CreateNewFolder, contentDescription = null, tint = Primary, modifier = Modifier.size(16.dp))
@@ -880,7 +880,7 @@ fun BreadcrumbTrack(
         Surface(
             shape = RoundedCornerShape(8.dp),
             color = SurfaceContainer,
-            modifier = Modifier.size(32.dp).clickable { onNavigate(rootPath) }
+            modifier = Modifier.size(32.dp).tvFocus().clickable { onNavigate(rootPath) }
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Home, contentDescription = "Ana Dizin", tint = OnSurfaceVariant, modifier = Modifier.size(16.dp))
@@ -894,7 +894,7 @@ fun BreadcrumbTrack(
             Surface(
                 shape = RoundedCornerShape(8.dp),
                 color = if (isLast) PrimaryContainer.copy(alpha = 0.2f) else SurfaceContainer,
-                modifier = Modifier.height(32.dp).clickable { onNavigate(path) }
+                modifier = Modifier.height(32.dp).tvFocus().clickable { onNavigate(path) }
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp),
@@ -940,8 +940,8 @@ fun ListFileCard(
         color = if (isSelected) PrimaryContainer.copy(alpha = 0.25f) else SurfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .combinedClickable(
+            .height(72.dp)
+            .tvFocus().combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
@@ -993,6 +993,10 @@ fun ListFileCard(
                         }
                     }
 
+                    if (file.isDirectory && file.size >= 0) {
+                        val total = runCatching { file.file.totalSpace }.getOrDefault(0L)
+                        if (total > 0) LinearProgressIndicator(progress = { (file.size.toDouble() / total).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(4.dp))
+                    }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -1095,7 +1099,7 @@ fun GridFileCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(115.dp)
-            .combinedClickable(
+            .tvFocus().combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
@@ -1264,7 +1268,7 @@ fun ZipBrowserDialog(archive: File, onDismiss: () -> Unit, onExtracted: () -> Un
                 if (!busy && error == null && entries.isEmpty()) Text("Arşiv boş")
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                     items(entries) { name ->
-                        Text(name, modifier = Modifier.fillMaxWidth().clickable(enabled = !busy && !name.endsWith('/')) { runAction(name) }.padding(vertical = 10.dp))
+                        Text(name, modifier = Modifier.fillMaxWidth().tvFocus().clickable(enabled = !busy && !name.endsWith('/')) { runAction(name) }.padding(vertical = 10.dp))
                         HorizontalDivider()
                     }
                 }

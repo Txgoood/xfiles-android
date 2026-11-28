@@ -386,7 +386,7 @@ fun StorageAnalysisScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { viewModel.openFile(file, context) }
+                                            .tvFocus().clickable { viewModel.openFile(file, context) }
                                             .padding(horizontal = 14.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
