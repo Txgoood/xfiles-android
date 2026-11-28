@@ -183,7 +183,7 @@ fun SettingsScreen(
                             }
                             Column {
                                 Text(
-                                    text = "XFiles TV Box",
+                                    text = "XFiles • Telefon ve TV",
                                     fontWeight = FontWeight.Bold,
                                     color = OnSurface,
                                     fontSize = 15.sp

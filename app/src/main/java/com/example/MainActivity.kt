@@ -1,6 +1,9 @@
 package com.example
 
 import android.Manifest
+import android.app.UiModeManager
+import android.content.res.Configuration
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -54,7 +57,8 @@ import com.example.viewmodel.XFilesViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Keep system insets available on TV.
+        val isTv = getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION || packageManager.hasSystemFeature("android.software.leanback")
+        if (isTv) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         setContent {
             XFilesTheme {
                 val viewModel: XFilesViewModel = viewModel()
@@ -108,7 +112,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Row(Modifier.fillMaxSize()) {
-                    run {
+                    if (isTv) {
                         NavigationRail(
                             containerColor = SurfaceContainer
                         ) {
@@ -125,7 +129,20 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    Scaffold(Modifier.weight(1f)) { innerPadding ->
+                    Scaffold(Modifier.weight(1f), bottomBar = {
+                        if (!isTv) {
+                            NavigationBar(containerColor = SurfaceContainer) {
+                                items.forEach { screen ->
+                                    NavigationBarItem(
+                                        icon = { Icon(screen.icon, contentDescription = screen.title) },
+                                        label = { Text(screen.title) },
+                                        selected = currentRoute == screen.route,
+                                        onClick = { currentRoute = screen.route }
+                                    )
+                                }
+                            }
+                        }
+                    }) { innerPadding ->
                     when (currentRoute) {
                         "home" -> HomeScreen(
                             modifier = Modifier.padding(innerPadding),
