@@ -497,6 +497,35 @@ class XFilesViewModel : ViewModel() {
         _selectedFiles.value = emptySet()
     }
 
+    private val _clipboard = MutableStateFlow<List<FileNode>>(emptyList())
+    val clipboard: StateFlow<List<FileNode>> = _clipboard.asStateFlow()
+    private var clipboardMove = false
+    private var pendingTransferItems: List<FileNode> = emptyList()
+    private var pendingTransferIndex = 0
+
+    fun selectOnly(file: FileNode) { _selectedFiles.value = setOf(file) }
+
+    fun stageSelection(isMove: Boolean) {
+        if (_selectedFiles.value.isEmpty()) return
+        _clipboard.value = _selectedFiles.value.toList()
+        clipboardMove = isMove
+        clearSelection()
+    }
+
+    fun pasteClipboard() {
+        if (_clipboard.value.isEmpty() || activeTransferJob?.isActive == true || _conflictState.value != null) return
+        val dest = File(_currentPath.value)
+        val items = _clipboard.value.filter { it.file.exists() }
+        if (items.isEmpty() || !dest.isDirectory || !dest.canWrite()) return
+        if (items.any { item -> dest.canonicalPath == item.file.canonicalPath || (item.isDirectory && dest.canonicalPath.startsWith(item.file.canonicalPath + File.separator)) || (clipboardMove && File(dest, item.name).canonicalPath == item.file.canonicalPath) }) {
+            _uiState.value = FileUiState.Error("Geçersiz hedef. Başka bir klasör seçin.")
+            return
+        }
+        val move = clipboardMove
+        if (move) _clipboard.value = emptyList()
+        processTransferList(items, dest, move, 0)
+    }
+
     // Target picker for Copy / Move
     fun startTargetPicker(isMove: Boolean) {
         _pendingOperationIsMove.value = isMove
@@ -564,6 +593,8 @@ class XFilesViewModel : ViewModel() {
             return
         }
 
+        pendingTransferItems = items
+        pendingTransferIndex = index
         val item = items[index]
         val targetFile = File(destDir, item.name)
 
@@ -584,7 +615,7 @@ class XFilesViewModel : ViewModel() {
         val conflict = _conflictState.value ?: return
         _conflictState.value = null
 
-        val remainingSelected = _selectedFiles.value.filter { it != conflict.sourceNode }
+        val remainingSelected = pendingTransferItems.drop(pendingTransferIndex + 1)
 
         executeTransfer(conflict.sourceNode, conflict.targetFile, strategy, conflict.isMove) {
             processTransferList(remainingSelected, conflict.destDir, conflict.isMove, 0)
@@ -602,7 +633,7 @@ class XFilesViewModel : ViewModel() {
         isMove: Boolean,
         onComplete: () -> Unit
     ) {
-        val transferId = System.currentTimeMillis().toString()
+        val transferId = java.util.UUID.randomUUID().toString()
         val transferItem = TransferItem(
             id = transferId,
             fileName = source.name,
@@ -668,13 +699,14 @@ class XFilesViewModel : ViewModel() {
     fun deleteSelected(currentPath: String, onComplete: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             val toDelete = _selectedFiles.value.toList()
-            toDelete.forEach { fileNode ->
-                fileService.deleteFile(fileNode)
-            }
+            val failed = toDelete.filter { fileNode -> !runCatching { fileService.deleteFile(fileNode) }.getOrDefault(false) }
             clearSelection()
             loadFiles(currentPath)
             refreshHomeScreenData()
-            withContext(Dispatchers.Main) { onComplete() }
+            withContext(Dispatchers.Main) {
+                if (failed.isNotEmpty()) android.util.Log.w("XFiles", "Could not delete ${failed.size} items")
+                onComplete()
+            }
         }
     }
 

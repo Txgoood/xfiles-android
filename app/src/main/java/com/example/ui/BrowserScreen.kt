@@ -21,6 +21,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,7 +65,10 @@ fun BrowserScreen(
     val currentPath by viewModel.currentPath.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     val selectedFiles by viewModel.selectedFiles.collectAsState()
-    val isSelectionMode = selectedFiles.isNotEmpty()
+    var manualSelection by remember(currentPath) { mutableStateOf(false) }
+    val isSelectionMode = manualSelection || selectedFiles.isNotEmpty()
+    val clipboard by viewModel.clipboard.collectAsState()
+    var focusedFile by remember(currentPath) { mutableStateOf<FileNode?>(null) }
     val isGridView by viewModel.isGridView.collectAsState()
     val sortMode by viewModel.sortMode.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -98,6 +106,7 @@ fun BrowserScreen(
     // Intercept back button for folder hierarchy
     BackHandler(enabled = isSelectionMode || currentPath != viewModel.rootStoragePath) {
         if (isSelectionMode) {
+            manualSelection = false
             viewModel.clearSelection()
         } else {
             viewModel.navigateUp()
@@ -203,6 +212,8 @@ fun BrowserScreen(
                     onClick = {
                         viewModel.deleteSelected(currentPath) {
                             showDeleteConfirmDialog = false
+                            manualSelection = false
+                            focusedFile = null
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ErrorContainer)
@@ -313,7 +324,7 @@ fun BrowserScreen(
                         titleContentColor = OnSurface
                     ),
                     navigationIcon = {
-                        IconButton(onClick = { viewModel.clearSelection() }) {
+                        IconButton(modifier = Modifier.tvFocus(), onClick = { manualSelection = false; viewModel.clearSelection() }) {
                             Icon(Icons.Default.Close, contentDescription = "Vazgeç", tint = OnSurface)
                         }
                     },
@@ -329,10 +340,10 @@ fun BrowserScreen(
                         IconButton(onClick = { viewModel.selectAll() }) {
                             Icon(Icons.Default.SelectAll, contentDescription = "Tümünü Seç", tint = OnSurfaceVariant)
                         }
-                        IconButton(onClick = { viewModel.startTargetPicker(isMove = false) }) {
+                        IconButton(modifier = Modifier.tvFocus(), onClick = { viewModel.stageSelection(false); manualSelection = false }) {
                             Icon(Icons.Default.ContentCopy, contentDescription = "Kopyala", tint = Primary)
                         }
-                        IconButton(onClick = { viewModel.startTargetPicker(isMove = true) }) {
+                        IconButton(modifier = Modifier.tvFocus(), onClick = { viewModel.stageSelection(true); manualSelection = false }) {
                             Icon(Icons.Default.DriveFileMove, contentDescription = "Taşı", tint = Secondary)
                         }
                         IconButton(onClick = { showDeleteConfirmDialog = true }) {
@@ -666,6 +677,26 @@ fun BrowserScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    TvFileAction(if (isSelectionMode) "Seçimi Bitir" else "Çoklu Seç", Icons.Default.CheckBox, true) {
+                        if (isSelectionMode) { manualSelection = false; viewModel.clearSelection() }
+                        else { manualSelection = true; focusedFile?.let { viewModel.selectOnly(it) } }
+                    }
+                    TvFileAction("Tümü", Icons.Default.SelectAll, true) { manualSelection = true; viewModel.selectAll() }
+                    TvFileAction("Kopyala", Icons.Default.ContentCopy, selectedFiles.isNotEmpty() || focusedFile != null) {
+                        if (selectedFiles.isEmpty()) focusedFile?.let { viewModel.selectOnly(it) }
+                        viewModel.stageSelection(false); manualSelection = false
+                    }
+                    TvFileAction("Taşı", Icons.Default.DriveFileMove, selectedFiles.isNotEmpty() || focusedFile != null) {
+                        if (selectedFiles.isEmpty()) focusedFile?.let { viewModel.selectOnly(it) }
+                        viewModel.stageSelection(true); manualSelection = false
+                    }
+                    TvFileAction("Yapıştır (${clipboard.size})", Icons.Default.ContentPaste, clipboard.isNotEmpty()) {
+                        manualSelection = false; viewModel.pasteClipboard()
+                    }
+                    TvFileAction("Sil", Icons.Default.Delete, selectedFiles.isNotEmpty() || focusedFile != null) {
+                        if (selectedFiles.isEmpty()) focusedFile?.let { viewModel.selectOnly(it) }
+                        showDeleteConfirmDialog = true
+                    }
                     // Sort mode button
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -762,11 +793,12 @@ fun BrowserScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                items(state.files) { file ->
+                                items(state.files, key = { it.path }) { file ->
                                     val isSelected = selectedFiles.contains(file)
                                     GridFileCard(
                                         file = file,
                                         isSelected = isSelected,
+                                        onFocused = { focusedFile = file },
                                         onClick = {
                                             if (isSelectionMode) {
                                                 viewModel.toggleSelection(file)
@@ -787,11 +819,12 @@ fun BrowserScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                items(state.files) { file ->
+                                items(state.files, key = { it.path }) { file ->
                                     val isSelected = selectedFiles.contains(file)
                                     ListFileCard(
                                         file = file,
                                         isSelected = isSelected,
+                                        onFocused = { focusedFile = file },
                                         onClick = {
                                             if (isSelectionMode) {
                                                 viewModel.toggleSelection(file)
@@ -810,15 +843,15 @@ fun BrowserScreen(
                                         },
                                         onShare = { viewModel.shareFile(file, context) },
                                         onCopy = {
-                                            viewModel.toggleSelection(file)
-                                            viewModel.startTargetPicker(isMove = false)
+                                            viewModel.selectOnly(file)
+                                            viewModel.stageSelection(false); manualSelection = false
                                         },
                                         onMove = {
-                                            viewModel.toggleSelection(file)
-                                            viewModel.startTargetPicker(isMove = true)
+                                            viewModel.selectOnly(file)
+                                            viewModel.stageSelection(true); manualSelection = false
                                         },
                                         onDelete = {
-                                            viewModel.toggleSelection(file)
+                                            viewModel.selectOnly(file)
                                             showDeleteConfirmDialog = true
                                         }
                                     )
@@ -829,6 +862,15 @@ fun BrowserScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TvFileAction(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.tvFocus(), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(3.dp))
+        Text(label, fontSize = 11.sp, maxLines = 1)
     }
 }
 
@@ -929,9 +971,12 @@ fun ListFileCard(
     onShare: () -> Unit,
     onCopy: () -> Unit,
     onMove: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onFocused: () -> Unit = {}
 ) {
     var expandedMenu by remember { mutableStateOf(false) }
+    val rowFocus = remember { FocusRequester() }
+    val menuFocus = remember { FocusRequester() }
 
     val (icon, bg, tint) = getFileVisuals(file)
 
@@ -941,10 +986,6 @@ fun ListFileCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(72.dp)
-            .tvFocus().combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
     ) {
         Row(
             modifier = Modifier
@@ -954,7 +995,13 @@ fun ListFileCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight()
+                    .focusRequester(rowFocus).focusProperties { right = menuFocus }
+                    .onFocusChanged { if (it.isFocused) onFocused() }
+                    .onPreviewKeyEvent { event ->
+                        if (event.key == Key.DirectionRight && event.type == KeyEventType.KeyDown) { menuFocus.requestFocus(); true } else false
+                    }
+                    .tvFocus().combinedClickable(onClick = onClick, onLongClick = onLongClick),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1029,7 +1076,12 @@ fun ListFileCard(
             Box {
                 IconButton(
                     onClick = { expandedMenu = true },
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp).focusRequester(menuFocus)
+                        .focusProperties { left = rowFocus }
+                        .onFocusChanged { if (it.isFocused) onFocused() }
+                        .onPreviewKeyEvent { event ->
+                            if (event.key == Key.DirectionLeft && event.type == KeyEventType.KeyDown) { rowFocus.requestFocus(); true } else false
+                        }.tvFocus()
                 ) {
                     Icon(
                         Icons.Default.MoreVert,
@@ -1041,7 +1093,7 @@ fun ListFileCard(
 
                 DropdownMenu(
                     expanded = expandedMenu,
-                    onDismissRequest = { expandedMenu = false },
+                    onDismissRequest = { expandedMenu = false; menuFocus.requestFocus() },
                     modifier = Modifier.background(SurfaceContainerHigh)
                 ) {
                     if (!file.isDirectory) {
@@ -1089,7 +1141,8 @@ fun GridFileCard(
     file: FileNode,
     isSelected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    onFocused: () -> Unit = {}
 ) {
     val (icon, bg, tint) = getFileVisuals(file)
 
@@ -1099,6 +1152,7 @@ fun GridFileCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(115.dp)
+            .onFocusChanged { if (it.isFocused) onFocused() }
             .tvFocus().combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
